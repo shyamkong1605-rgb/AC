@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analog Modulation Demonstrator – AM, FM, DSB-SC, SSB-SC</title>
+<style>
+  :root{
+    --bg:#e9eef2; --panel:#fff; --ink:#14232e; --muted:#5b6b78; --line:#cfd8df;
+    --accent:#0b6e8a; --msg:#8a5a00; --mod:#0b6e8a; --env:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.5}
+  header{background:#14232e;color:#fff;padding:20px 24px}
+  header h1{margin:0;font-size:1.5rem;font-weight:600}
+  header p{margin:4px 0 0;color:#b9c7d1;font-size:.92rem}
+  main{max-width:1180px;margin:0 auto;padding:20px;display:grid;grid-template-columns:300px 1fr;gap:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+  h2{font-size:1.05rem;margin:0 0 10px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+  .modes button{padding:8px;border:1px solid var(--line);background:#f4f7f9;border-radius:4px;cursor:pointer;font-weight:600;color:var(--ink)}
+  .modes button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  label{display:block;font-size:.85rem;color:var(--muted);margin-top:10px}
+  input,select{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:4px;font-size:.95rem;color:var(--ink);background:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button.go{width:100%;margin-top:16px;padding:10px;background:#14232e;color:#fff;border:0;border-radius:4px;font-size:1rem;cursor:pointer}
+  button.alt{width:100%;margin-top:8px;padding:8px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .hidden{display:none}
+  canvas{width:100%;height:420px;display:block}
+  #eq{font-family:Cambria,Georgia,serif;font-size:1.05rem;margin:0 0 10px}
+  #msg{color:var(--env);font-size:.88rem;min-height:1.3em;margin:8px 0 0}
+  .note{font-size:.85rem;color:var(--muted);margin-top:10px}
+  /* ---- Light theme: white surfaces, blue accent ---- */
+  :root{--bg:#f3f6fb; --panel:#fff; --ink:#1b2733; --muted:#5b6b78; --line:#d5dde6; --accent:#1d5fd1}
+  header{background:#fff;color:var(--ink);border-bottom:3px solid var(--accent)}
+  header p{color:var(--muted)}
+  header p strong{color:var(--accent);font-weight:600}
+  .card{box-shadow:0 1px 3px rgba(20,40,70,.06)}
+  .modes button{background:#fff}
+  .modes button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.go{background:var(--accent);color:#fff;font-weight:600}
+  button.alt{background:#fff;color:var(--ink)}
+  #eq{color:var(--accent)}
+  canvas{border:1px solid var(--line);border-radius:4px;background:#fff}
+  #spec{height:260px}
+  #info{margin:10px 0 0;color:var(--accent);font-size:.9rem}
+  @media(max-width:860px){main{grid-template-columns:1fr}canvas{height:320px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Analog Modulation Demonstrator</h1>
+  <p>19EC420 Analog Communication · Skill Assessment I · AM, FM, DSB-SC and SSB-SC in the time domain</p>
+  <p><strong>Name:</strong> Shyam &nbsp;|&nbsp; <strong>Register No.:</strong> 212225060262</p>
+</header>
+
+<main>
+  <!-- ========== CONTROLS ========== -->
+  <section class="card" aria-label="Controls">
+    <h2>Modulation type</h2>
+    <div class="modes" id="modes">
+      <button data-m="AM" aria-pressed="true">AM</button>
+      <button data-m="FM" aria-pressed="false">FM</button>
+      <button data-m="DSB" aria-pressed="false">DSB-SC</button>
+      <button data-m="SSB" aria-pressed="false">SSB-SC</button>
+    </div>
+
+    <h2>Parameters</h2>
+    <div class="row">
+      <div><label for="Ac">Carrier amplitude Ac (V)</label><input id="Ac" type="number" value="1" min="0.1" step="0.1"></div>
+      <div><label for="Am">Message amplitude Am (V)</label><input id="Am" type="number" value="1" min="0.1" step="0.1"></div>
+    </div>
+    <div class="row">
+      <div><label for="fc">Carrier freq fc (Hz)</label><input id="fc" type="number" value="100" min="1" step="1"></div>
+      <div><label for="fm">Message freq fm (Hz)</label><input id="fm" type="number" value="10" min="0.5" step="0.5"></div>
+    </div>
+    <div id="idxWrap">
+      <label for="idx" id="idxLabel">Modulation index μ</label>
+      <input id="idx" type="number" value="0.5" min="0" step="0.1">
+    </div>
+    <div id="sbWrap" class="hidden">
+      <label for="sb">Sideband</label>
+      <select id="sb"><option value="USB">Upper (USB)</option><option value="LSB">Lower (LSB)</option></select>
+    </div>
+    <div class="row">
+      <div><label for="fs">Sampling rate fs (Hz)</label><input id="fs" type="number" value="5000" min="100" step="100"></div>
+      <div><label for="cyc">Message cycles shown</label><input id="cyc" type="number" value="3" min="1" max="20" step="1"></div>
+    </div>
+
+    <button class="go" id="gen">Generate Waveform</button>
+    <button class="alt" id="png">Save plot as PNG</button>
+    <p id="msg" role="alert"></p>
+    <p class="note">Tip: for a clean plot keep fs at least 20 × (fc + fm) and fc well above fm.</p>
+  </section>
+
+  <!-- ========== OUTPUT ========== -->
+  <section class="card" aria-label="Waveform">
+    <h2 id="title">Amplitude Modulation (AM)</h2>
+    <p id="eq"></p>
+    <canvas id="plot" aria-label="Modulated waveform plot"></canvas>
+    <p id="info"></p>
+    <h2 style="margin-top:18px">Frequency spectrum</h2>
+    <canvas id="spec" aria-label="Frequency spectrum of the modulated signal"></canvas>
+  </section>
+</main>
+
+<script>
+/* ============================================================
+   Analog Modulation Demonstrator
+   Sections: 1) config  2) signal generation  3) plotting  4) UI
+   ============================================================ */
+"use strict";
+
+/* ---------- 1) Config: names and equations for each mode ---------- */
+const MODES = {
+  AM:  { name: "Amplitude Modulation (AM)",
+         eq: "s(t) = Ac[1 + μ cos(2π·fm·t)] cos(2π·fc·t)",
+         idx: "Modulation index μ" },
+  FM:  { name: "Frequency Modulation (FM)",
+         eq: "s(t) = Ac cos(2π·fc·t + β sin(2π·fm·t))",
+         idx: "Modulation index β" },
+  DSB: { name: "Double Sideband Suppressed Carrier (DSB-SC)",
+         eq: "s(t) = Ac·Am cos(2π·fm·t) · cos(2π·fc·t)",
+         idx: null },
+  SSB: { name: "Single Sideband Suppressed Carrier (SSB-SC)",
+         eq: "s(t) = Ac·Am [cos(2π·fc·t) cos(2π·fm·t) ∓ sin(2π·fc·t) sin(2π·fm·t)]",
+         idx: null }
+};
+let mode = "AM";
+
+/* ---------- 2) Signal generation ---------- */
+const TWO_PI = 2 * Math.PI;
+
+/** Read and validate every input; returns an object or null on error. */
+function readParams() {
+  const g = id => parseFloat(document.getElementById(id).value);
+  const p = { Ac: g("Ac"), Am: g("Am"), fc: g("fc"), fm: g("fm"),
+              idx: g("idx"), fs: g("fs"), cyc: g("cyc"),
+              sb: document.getElementById("sb").value };
+  const needsIdx = mode === "AM" || mode === "FM";
+  const nums = [p.Ac, p.Am, p.fc, p.fm, p.fs, p.cyc].concat(needsIdx ? [p.idx] : []);
+  if (nums.some(v => isNaN(v) || v < 0) || p.Ac <= 0 || p.Am <= 0 || p.fc <= 0 || p.fm <= 0 || p.fs <= 0 || p.cyc <= 0) {
+    return setMsg("Enter positive numbers in every field.");
+  }
+  if (p.fs < 2 * (p.fc + p.fm)) {
+    return setMsg("fs is below the Nyquist rate 2(fc + fm). Increase the sampling rate.");
+  }
+  if (p.fc <= p.fm) {
+    return setMsg("Choose fc greater than fm so the carrier is visible.");
+  }
+  setMsg(mode === "AM" && p.idx > 1 ? "μ > 1: over-modulation, the envelope distorts." : "");
+  return p;
+}
+
+/** Build the time axis and all signals for the chosen mode. */
+function generate(p) {
+  const T = p.cyc / p.fm;                         // total duration (s)
+  const N = Math.min(Math.round(T * p.fs), 40000); // number of samples
+  const t = new Float64Array(N), msg = new Float64Array(N), s = new Float64Array(N);
+  let env = null;
+
+  for (let i = 0; i < N; i++) {
+    const ti = i / p.fs;
+    const wc = TWO_PI * p.fc * ti, wm = TWO_PI * p.fm * ti;
+    t[i] = ti;
+    msg[i] = p.Am * Math.cos(wm);                 // message m(t) = Am cos(2π fm t)
+
+    switch (mode) {
+      case "AM":  s[i] = p.Ac * (1 + p.idx * Math.cos(wm)) * Math.cos(wc); break;
+      case "FM":  s[i] = p.Ac * Math.cos(wc + p.idx * Math.sin(wm)); break;
+      case "DSB": s[i] = p.Ac * p.Am * Math.cos(wm) * Math.cos(wc); break;
+      case "SSB": {
+        // Hilbert pair: Hilbert{cos(wm)} = sin(wm), so the sideband is
+        // cos·cos − sin·sin = cos(wc+wm) (USB)  or  cos·cos + sin·sin = cos(wc−wm) (LSB)
+        const sign = p.sb === "USB" ? -1 : 1;
+        s[i] = p.Ac * p.Am * (Math.cos(wc) * Math.cos(wm) + sign * Math.sin(wc) * Math.sin(wm));
+        break;
+      }
+    }
+  }
+  // Envelope overlay (AM and DSB-SC only)
+  if (mode === "AM" || mode === "DSB") {
+    env = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      env[i] = mode === "AM" ? p.Ac * (1 + p.idx * Math.cos(TWO_PI * p.fm * t[i]))
+                             : p.Ac * p.Am * Math.cos(TWO_PI * p.fm * t[i]);
+    }
+  }
+  return { t, msg, s, env, T };
+}
+
+/* ---------- 3) Plotting with the Canvas API ---------- */
+const canvas = document.getElementById("plot");
+const ctx = canvas.getContext("2d");
+const COL = { msg: "#e07b00", mod: "#1d5fd1", env: "#c0392b", grid: "#e3e9f0", axis: "#1b2733" };
+
+/** Pick a "nice" tick step for a given range. */
+function niceStep(range, target) {
+  const raw = range / target, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const r = raw / mag;
+  return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * mag;
+}
+
+function draw(d, p) {
+  // Match canvas pixels to display size (sharp on high-DPI screens)
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+
+  const m = { l: 62, r: 16, t: 40, b: 54 };       // plot margins
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+  // y-range from all drawn signals
+  let ymax = 0;
+  [d.s, d.msg, d.env].forEach(a => a && a.forEach(v => { ymax = Math.max(ymax, Math.abs(v)); }));
+  ymax *= 1.15;
+  const X = t => m.l + (t / d.T) * pw;
+  const Y = v => m.t + ph / 2 - (v / ymax) * (ph / 2);
+
+  // grid + ticks
+  ctx.font = "12px Segoe UI, sans-serif"; ctx.fillStyle = COL.axis; ctx.lineWidth = 1;
+  const ys = niceStep(2 * ymax, 6), xs = niceStep(d.T, 8);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let v = -Math.floor(ymax / ys) * ys; v <= ymax; v += ys) {
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(m.l + pw, Y(v)); ctx.stroke();
+    ctx.fillText(v.toFixed(2).replace(/\.?0+$/, "") || "0", m.l - 8, Y(v));
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let x = 0; x <= d.T + 1e-12; x += xs) {
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(X(x), m.t); ctx.lineTo(X(x), m.t + ph); ctx.stroke();
+    ctx.fillText((x * 1000).toFixed(0), X(x), m.t + ph + 6);
+  }
+
+  // axes
+  ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5;
+  ctx.strokeRect(m.l, m.t, pw, ph);
+  ctx.beginPath(); ctx.moveTo(m.l, Y(0)); ctx.lineTo(m.l + pw, Y(0)); ctx.stroke();
+
+  // axis labels
+  ctx.fillStyle = COL.axis; ctx.font = "13px Segoe UI, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillText("Time (ms)", m.l + pw / 2, H - 10);
+  ctx.save(); ctx.translate(16, m.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Amplitude (V)", 0, 0); ctx.restore();
+
+  // curve helper
+  const line = (arr, color, width, dash) => {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+    for (let i = 0; i < arr.length; i++) { i ? ctx.lineTo(X(d.t[i]), Y(arr[i])) : ctx.moveTo(X(d.t[i]), Y(arr[i])); }
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+
+  // draw order: modulated, then message, then envelope on top
+  const legend = [];
+  line(d.s, COL.mod, 1.4);               legend.push(["Modulated signal s(t)", COL.mod, []]);
+  line(d.msg, COL.msg, 2, [7, 4]);       legend.push(["Message m(t)", COL.msg, [7, 4]]);
+  if (d.env) {
+    line(d.env, COL.env, 1.6, [2, 3]);
+    const neg = d.env.map(v => -v); line(neg, COL.env, 1.6, [2, 3]);
+    legend.push(["Envelope ±", COL.env, [2, 3]]);
+  }
+
+  // legend (top row inside the margin)
+  let lx = m.l; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "12.5px Segoe UI, sans-serif";
+  legend.forEach(([label, color, dash]) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(lx, 18); ctx.lineTo(lx + 26, 18); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.axis; ctx.fillText(label, lx + 32, 18);
+    lx += 32 + ctx.measureText(label).width + 20;
+  });
+}
+
+/* ---------- 4) UI wiring ---------- */
+function setMsg(text) { document.getElementById("msg").textContent = text; return null; }
+
+function setMode(newMode) {
+  mode = newMode;
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === mode));
+  document.getElementById("title").textContent = MODES[mode].name;
+  document.getElementById("eq").textContent = MODES[mode].eq;
+  const hasIdx = MODES[mode].idx !== null;
+  document.getElementById("idxWrap").classList.toggle("hidden", !hasIdx);
+  document.getElementById("sbWrap").classList.toggle("hidden", mode !== "SSB");
+  if (hasIdx) {
+    document.getElementById("idxLabel").textContent = MODES[mode].idx;
+    // sensible defaults per mode: μ = 0.5 for AM, β = 5 for FM
+    document.getElementById("idx").value = mode === "AM" ? 0.5 : 5;
+  }
+  render();
+}
+
+/* ---------- 5) Frequency spectrum (windowed DFT around the carrier) ---------- */
+const sc = document.getElementById("spec"), sctx = sc.getContext("2d");
+
+function drawSpectrum(p) {
+  const d = generate({ ...p, cyc: 20 });            // longer record = sharper spectral lines
+  const N = d.s.length, df = p.fs / N;
+  const span = (mode === "FM" ? p.idx + 3 : 3) * p.fm;
+  const f0 = Math.max(0, p.fc - span), f1 = p.fc + span;
+  const step = df / 2, K = Math.min(Math.floor((f1 - f0) / step), 800);
+  const w = new Float64Array(N); let wsum = 0;
+  for (let i = 0; i < N; i++) { w[i] = 0.5 - 0.5 * Math.cos(TWO_PI * i / (N - 1)); wsum += w[i]; } // Hann window
+  const mag = new Float64Array(K + 1); let ymax = 0;
+  for (let k = 0; k <= K; k++) {
+    const om = TWO_PI * (f0 + k * (f1 - f0) / K) / p.fs; let re = 0, im = 0;
+    for (let i = 0; i < N; i++) { const x = w[i] * d.s[i]; re += x * Math.cos(om * i); im -= x * Math.sin(om * i); }
+    mag[k] = 2 * Math.hypot(re, im) / wsum; ymax = Math.max(ymax, mag[k]);
+  }
+  ymax = Math.max(ymax, 1e-9) * 1.2;
+
+  const dpr = window.devicePixelRatio || 1, W = sc.clientWidth, H = sc.clientHeight;
+  sc.width = W * dpr; sc.height = H * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sctx.fillStyle = "#ffffff"; sctx.fillRect(0, 0, W, H);
+  const m = { l: 62, r: 16, t: 14, b: 50 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const X = f => m.l + (f - f0) / (f1 - f0) * pw, Y = v => m.t + ph - v / ymax * ph;
+
+  sctx.font = "12px Segoe UI, sans-serif"; sctx.fillStyle = COL.axis; sctx.lineWidth = 1;
+  const ys = niceStep(ymax, 5), xs = niceStep(f1 - f0, 8);
+  sctx.textAlign = "right"; sctx.textBaseline = "middle";
+  for (let v = 0; v <= ymax; v += ys) {
+    sctx.strokeStyle = COL.grid; sctx.beginPath(); sctx.moveTo(m.l, Y(v)); sctx.lineTo(m.l + pw, Y(v)); sctx.stroke();
+    sctx.fillText(+v.toFixed(3), m.l - 8, Y(v));
+  }
+  sctx.textAlign = "center"; sctx.textBaseline = "top";
+  for (let f = Math.ceil(f0 / xs) * xs; f <= f1 + 1e-9; f += xs) {
+    sctx.strokeStyle = COL.grid; sctx.beginPath(); sctx.moveTo(X(f), m.t); sctx.lineTo(X(f), m.t + ph); sctx.stroke();
+    sctx.fillText(+f.toFixed(2), X(f), m.t + ph + 6);
+  }
+  sctx.strokeStyle = COL.axis; sctx.lineWidth = 1.5; sctx.strokeRect(m.l, m.t, pw, ph);
+
+  sctx.beginPath();                                   // spectrum curve
+  for (let k = 0; k <= K; k++) { const x = X(f0 + k * (f1 - f0) / K); k ? sctx.lineTo(x, Y(mag[k])) : sctx.moveTo(x, Y(mag[k])); }
+  sctx.strokeStyle = COL.mod; sctx.lineWidth = 1.8; sctx.stroke();
+  sctx.setLineDash([3, 4]); sctx.strokeStyle = COL.env; sctx.lineWidth = 1.2;   // carrier marker
+  sctx.beginPath(); sctx.moveTo(X(p.fc), m.t); sctx.lineTo(X(p.fc), m.t + ph); sctx.stroke(); sctx.setLineDash([]);
+  sctx.fillStyle = COL.env; sctx.textBaseline = "top"; sctx.fillText("fc", X(p.fc), m.t + 2);
+
+  sctx.fillStyle = COL.axis; sctx.font = "13px Segoe UI, sans-serif"; sctx.textBaseline = "alphabetic";
+  sctx.fillText("Frequency (Hz)", m.l + pw / 2, H - 8);
+  sctx.save(); sctx.translate(16, m.t + ph / 2); sctx.rotate(-Math.PI / 2);
+  sctx.fillText("Magnitude (V)", 0, 0); sctx.restore();
+}
+
+/** Show bandwidth and other key figures for the selected scheme. */
+function showInfo(p) {
+  const bw = { AM: 2 * p.fm, FM: 2 * (p.idx + 1) * p.fm, DSB: 2 * p.fm, SSB: p.fm }[mode];
+  let t = `Bandwidth ≈ ${bw.toFixed(1)} Hz` + (mode === "FM" ? " (Carson's rule)" : "");
+  if (mode === "AM")  t += `  |  Power efficiency η = μ²/(2+μ²) = ${(100 * p.idx ** 2 / (2 + p.idx ** 2)).toFixed(1)} %`;
+  if (mode === "SSB") t += `  |  Single line at ${(p.sb === "USB" ? p.fc + p.fm : p.fc - p.fm)} Hz`;
+  document.getElementById("info").textContent = t;
+}
+
+let last = null;
+function render() {
+  const p = readParams(); if (!p) return;
+  last = { d: generate(p), p };
+  draw(last.d, last.p);
+  drawSpectrum(p);
+  showInfo(p);
+}
+
+document.querySelectorAll("#modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.m)));
+document.getElementById("gen").addEventListener("click", render);
+document.getElementById("png").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.download = mode + "_waveform.png"; a.href = canvas.toDataURL("image/png"); a.click();
+});
+window.addEventListener("resize", () => { if (last) { draw(last.d, last.p); drawSpectrum(last.p); } });
+// Live update: re-plot shortly after any input changes (debounced so typing stays smooth)
+let timer;
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", () => {
+  clearTimeout(timer); timer = setTimeout(render, 200);
+}));
+
+setMode("AM");   // initial plot on page load
+</script>
+</body>
+</html>
